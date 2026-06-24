@@ -16,8 +16,9 @@ A DIY, self-hosted Tronbyt LED matrix clock build. This documents a complete bui
 6. [WiFi Configuration](#wifi-configuration)
 7. [Performance Validation](#performance-validation)
 8. [Adding Apps](#adding-apps)
-9. [Known Issues and Fixes](#known-issues-and-fixes)
-10. [Total Cost](#total-cost)
+9. [Home Assistant Integration](#home-assistant-integration)
+10. [Known Issues and Fixes](#known-issues-and-fixes)
+11. [Total Cost](#total-cost)
 
 ## Overview
 
@@ -173,6 +174,65 @@ In the Tronbyt Manager web UI:
 5. Confirm the device type is **Raspberry Pi** (not "Raspberry Pi Wide") so the app renders at 64x32.
 
 OpenWeather's free tier allows ~1,000 calls/day. A 1-minute render interval is safe because the Tronbyt server caches weather responses server-side and reuses them across renders.
+
+## Home Assistant Integration
+
+The Tronbyt server exposes a REST API that can be used to control brightness from Home Assistant automations.
+
+### Adjusting Brightness
+
+Use a `PATCH` request to the device endpoint with a `brightness` value (range observed: 1–12):
+
+```bash
+curl -X PATCH http://<server-ip>:8001/v0/devices/<device-id> \
+  -H 'Authorization: <api-key>' \
+  -H 'Content-Type: application/json' \
+  --data '{"brightness": 1}'
+```
+
+### Home Assistant Automations
+
+Add `shell_command` entries to `configuration.yaml`:
+
+```yaml
+shell_command:
+  tronbyt_dim: >
+    curl -X PATCH http://<server-ip>:8001/v0/devices/<device-id>
+    -H 'Authorization: <api-key>'
+    -H 'Content-Type: application/json'
+    --data '{"brightness": 1}'
+  tronbyt_bright: >
+    curl -X PATCH http://<server-ip>:8001/v0/devices/<device-id>
+    -H 'Authorization: <api-key>'
+    -H 'Content-Type: application/json'
+    --data '{"brightness": 4}'
+```
+
+Then create automations triggered by sunrise/sunset:
+
+```yaml
+alias: Tronbyt Dim at Sunset
+triggers:
+  - trigger: sun
+    event: sunset
+    offset: 0
+conditions: []
+actions:
+  - action: shell_command.tronbyt_dim
+mode: single
+```
+
+```yaml
+alias: Tronbyt Bright at Sunrise
+triggers:
+  - trigger: sun
+    event: sunrise
+    offset: 0
+conditions: []
+actions:
+  - action: shell_command.tronbyt_bright
+mode: single
+```
 
 ## Known Issues and Fixes
 
